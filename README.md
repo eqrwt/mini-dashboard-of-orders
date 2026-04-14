@@ -1,0 +1,119 @@
+# GBC Analytics Dashboard (Python)
+
+Implementation for the test assignment:
+- Import 50 test orders to RetailCRM
+- Sync RetailCRM orders to Supabase
+- Show dashboard chart from Supabase data
+- Send Telegram alerts for orders above 50,000 KZT
+
+## 1) Setup accounts
+
+Create free accounts/services:
+- RetailCRM demo account
+- Supabase project
+- Vercel account
+- Telegram bot via BotFather
+
+## 2) Project setup
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Put the finished `.env` in the **project root** (same directory as `mock_orders.json`). If you use Cursor or another tool that does not sync ignored files, copy `.env` into this folder manually.
+
+Validate configuration (does not print secret values):
+
+```bash
+python scripts/verify_env.py
+python scripts/check_supabase_table.py
+```
+
+Or run upload + sync in one go (stops on first error):
+
+```bash
+python scripts/run_pipeline.py
+```
+
+Fill `.env`:
+- `RETAILCRM_BASE_URL`
+- `RETAILCRM_API_KEY`
+- `RETAILCRM_SITE` (default `store`)
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `TELEGRAM_BOT_TOKEN`
+- `TELEGRAM_CHAT_ID`
+- `ALERT_THRESHOLD` (default `50000`)
+
+## 3) Create Supabase schema
+
+Run SQL from `sql/schema.sql` in Supabase SQL editor. Then confirm `public.orders` exists (Table Editor) or run `python scripts/check_supabase_table.py`.
+
+## 4) Import mock orders into RetailCRM
+
+`mock_orders.json` is included in this repository.
+
+```bash
+python scripts/upload_to_retailcrm.py
+```
+
+## 5) Sync RetailCRM -> Supabase
+
+```bash
+python scripts/sync_retailcrm_to_supabase.py
+```
+
+## 6) Run dashboard locally
+
+```bash
+uvicorn app.main:app --reload
+```
+
+Open: `http://127.0.0.1:8000`
+
+## 7) Telegram notifications for high-value orders
+
+This script polls RetailCRM and sends one-time alerts for orders above threshold.
+Sent order IDs are stored in `data/notified_orders.json`.
+
+```bash
+python scripts/poll_and_notify.py
+```
+
+## 8) Deploy to Vercel
+
+1. Push this project to GitHub.
+2. Import the repository in Vercel.
+3. Add the same environment variables from `.env`.
+4. Deploy.
+
+`vercel.json` is configured for FastAPI Python runtime.
+
+## Submission artifacts
+
+After deployment and live checks, update this section:
+- Dashboard URL (Vercel): `TODO` — set in Vercel project after deploy (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` only).
+- GitHub repo URL: `TODO` — create a public repo, `git remote add origin ...`, push `main`.
+- Telegram screenshot path/link: `TODO` — run `python scripts/poll_and_notify.py` after RetailCRM has orders above the threshold, then screenshot the chat.
+
+Hand off to the reviewer (per assignment): message **@DmitriyKrasnikov** on Telegram with links + screenshot.
+
+## AI prompts, blockers, and fixes
+
+### Prompts used
+1. "Build a Python implementation for this test assignment with RetailCRM, Supabase, dashboard and Telegram alerting."
+2. "Make scripts idempotent and production-safe enough for demo usage."
+3. "Prepare deployment-ready README and Vercel config."
+
+### Where I got stuck
+- RetailCRM payload shape can vary by account/site settings.
+- RetailCRM/Supabase field mappings required careful normalization.
+- Vercel Python routing for FastAPI needs explicit `vercel.json`.
+
+### How I solved it
+- Added dedicated mapping functions and centralized API wrappers.
+- Used Supabase upsert with conflict key (`retailcrm_order_id`) to avoid duplicates.
+- Kept dashboard simple and data-driven via `/api/orders/daily`.

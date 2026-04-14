@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Orders Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 24px; background: #f6f8fb; }
+      .card { max-width: 1000px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 14px rgba(0,0,0,.08);}
+      h1 { margin-top: 0; }
+      .controls { margin-bottom: 16px; }
+      select { padding: 8px; border-radius: 8px; border: 1px solid #cfd8e3; }
+      canvas { max-height: 430px; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>Orders Analytics</h1>
+      <div class="controls">
+        <label for="days">Range:</label>
+        <select id="days">
+          <option value="7">Last 7 days</option>
+          <option value="30" selected>Last 30 days</option>
+          <option value="90">Last 90 days</option>
+        </select>
+      </div>
+      <canvas id="ordersChart"></canvas>
+    </div>
+
+    <script>
+      let chart;
+      async function render(days) {
+        const response = await fetch(`/api/orders/daily?days=${days}`);
+        const data = await response.json();
+        if (chart) chart.destroy();
+        chart = new Chart(document.getElementById("ordersChart"), {
+          type: "bar",
+          data: {
+            labels: data.labels,
+            datasets: [
+              {
+                label: "Orders count",
+                data: data.counts,
+                borderWidth: 1
+              },
+              {
+                type: "line",
+                label: "Revenue (KZT)",
+                data: data.revenue,
+                yAxisID: "y1"
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            interaction: { mode: "index", intersect: false },
+            scales: {
+              y: { beginAtZero: true, title: { display: true, text: "Orders" } },
+              y1: {
+                beginAtZero: true,
+                position: "right",
+                grid: { drawOnChartArea: false },
+                title: { display: true, text: "Revenue (KZT)" }
+              }
+            }
+          }
+        });
+      }
+
+      const select = document.getElementById("days");
+      select.addEventListener("change", () => render(select.value));
+      render(select.value);
+    </script>
+  </body>
+</html>
