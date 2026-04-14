@@ -83,7 +83,16 @@ Sent order IDs are stored in `data/notified_orders.json`.
 python scripts/poll_and_notify.py
 ```
 
-## 8) Deploy to Vercel
+## 8) Push to GitHub (first time)
+
+From the project root (this repo is already initialized with `main`):
+
+```bash
+git remote add origin https://github.com/YOUR_USER/YOUR_REPO.git
+git push -u origin main
+```
+
+## 9) Deploy to Vercel
 
 1. Push this project to GitHub.
 2. Import the repository in Vercel.
