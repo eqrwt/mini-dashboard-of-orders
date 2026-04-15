@@ -10,13 +10,23 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def main() -> int:
-    env_path = ROOT / ".env"
-    if not env_path.exists():
-        print(f"ERROR: {env_path} not found.")
-        print("Copy .env.example to .env and fill in your credentials.")
+    env_path = None
+    for name in (".env", ".env.example"):
+        candidate = ROOT / name
+        if candidate.exists():
+            env_path = candidate
+            break
+    if env_path is None:
+        print("ERROR: Neither .env nor .env.example found in the project root.")
+        print("Create .env (see .env.example) or copy: cp .env.example .env")
         return 1
 
     load_dotenv(env_path)
+    if env_path.name == ".env.example":
+        print(
+            "NOTE: Using .env.example. Prefer .env (gitignored) for real secrets; "
+            "keep .env.example as non-secret placeholders if you push to GitHub."
+        )
 
     required = [
         "RETAILCRM_BASE_URL",

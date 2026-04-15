@@ -7,7 +7,11 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(PROJECT_ROOT / ".env")
+for _env_name in (".env", ".env.example"):
+    _env_path = PROJECT_ROOT / _env_name
+    if _env_path.exists():
+        load_dotenv(_env_path)
+        break
 
 
 def _require(name: str) -> str:

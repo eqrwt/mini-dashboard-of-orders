@@ -23,7 +23,12 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Put the finished `.env` in the **project root** (same directory as `mock_orders.json`). If you use Cursor or another tool that does not sync ignored files, copy `.env` into this folder manually.
+Put secrets in the **project root** (same directory as `mock_orders.json`):
+
+- **Preferred:** `.env` (gitignored). Copy from `.env.example` and fill in real values: `cp .env.example .env`
+- **Also supported:** if you only have `.env.example`, the app loads it when `.env` is missing. Do **not** commit real API keys in `.env.example` if the repo is public—use placeholders there and real values only in `.env`.
+
+`SUPABASE_URL` must be your project URL (`https://<ref>.supabase.co`). `SUPABASE_SERVICE_ROLE_KEY` must be the **service_role** JWT from Supabase (long string starting with `eyJ...`), not the project URL.
 
 Validate configuration (does not print secret values):
 

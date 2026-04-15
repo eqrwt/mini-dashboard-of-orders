@@ -6,17 +6,21 @@ import sys
 from pathlib import Path
 
 import httpx
-from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 
 async def main() -> int:
-    load_dotenv(ROOT / ".env")
+    import app.config  # noqa: F401 — loads .env or .env.example via PROJECT_ROOT
     url = os.getenv("SUPABASE_URL", "").rstrip("/")
     key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
     if not url or not key:
-        print("ERROR: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set in .env")
+        print(
+            "ERROR: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set "
+            "(in .env or .env.example)."
+        )
         return 1
 
     headers = {"apikey": key, "Authorization": f"Bearer {key}"}

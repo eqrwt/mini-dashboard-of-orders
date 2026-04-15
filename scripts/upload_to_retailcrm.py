@@ -9,17 +9,27 @@ from app.retailcrm import RetailCRMClient
 
 
 def map_order(raw: dict[str, Any]) -> dict[str, Any]:
+    items: list[dict[str, Any]] = []
+    for item in raw.get("items", []):
+        # RetailCRM accepts offer objects more reliably than raw productName.
+        items.append(
+            {
+                "offer": {"name": item.get("productName", "Product")},
+                "quantity": int(item.get("quantity") or 1),
+                "initialPrice": float(item.get("initialPrice") or 0),
+            }
+        )
+
+    utm_source = (raw.get("customFields") or {}).get("utm_source")
     return {
         "firstName": raw.get("firstName"),
         "lastName": raw.get("lastName"),
         "phone": raw.get("phone"),
         "email": raw.get("email"),
-        "orderType": raw.get("orderType", "eshop-individual"),
-        "orderMethod": raw.get("orderMethod", "shopping-cart"),
-        "status": raw.get("status", "new"),
-        "items": raw.get("items", []),
-        "delivery": raw.get("delivery", {}),
-        "customFields": raw.get("customFields", {}),
+        # Do not send orderType/orderMethod/status by default.
+        # These classifier codes vary across demo accounts and can cause 400.
+        "items": items,
+        "customerComment": f"Source: mock_orders.json, utm={utm_source}",
     }
 
 
