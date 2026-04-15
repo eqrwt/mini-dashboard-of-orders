@@ -58,6 +58,7 @@ async def _build_dashboard_payload(days: int) -> dict[str, Any]:
     )
     status_counts: dict[str, int] = defaultdict(int)
     top_orders: list[dict[str, Any]] = []
+    deliveries: list[dict[str, Any]] = []
 
     total_orders = 0
     total_revenue = 0.0
@@ -66,14 +67,16 @@ async def _build_dashboard_payload(days: int) -> dict[str, Any]:
         if not created_at:
             continue
         day_key = _parse_created_at(created_at).strftime("%Y-%m-%d")
-        city = (row.get("city") or "Unknown").strip() or "Unknown"
+        city = (row.get("city") or "").strip()
+        address = (row.get("address") or "").strip()
         status = (row.get("status") or "Unknown").strip() or "Unknown"
         order_revenue = float(row.get("total_sum") or 0.0)
+        city_label = city or "Unknown"
 
         buckets[day_key]["count"] += 1
         buckets[day_key]["revenue"] += order_revenue
-        city_buckets[city]["count"] += 1
-        city_buckets[city]["revenue"] += order_revenue
+        city_buckets[city_label]["count"] += 1
+        city_buckets[city_label]["revenue"] += order_revenue
         status_counts[status] += 1
 
         total_orders += 1
@@ -87,6 +90,18 @@ async def _build_dashboard_payload(days: int) -> dict[str, Any]:
                 "created_at": day_key,
             }
         )
+        if city or address:
+            deliveries.append(
+                {
+                    "order_number": row.get("order_number")
+                    or row.get("retailcrm_order_id"),
+                    "city": city,
+                    "address": address,
+                    "status": status,
+                    "total_sum": round(order_revenue, 2),
+                    "created_at": day_key,
+                }
+            )
 
     labels = sorted(buckets.keys())
     avg_order_value = round(total_revenue / total_orders, 2) if total_orders else 0.0
@@ -103,6 +118,11 @@ async def _build_dashboard_payload(days: int) -> dict[str, Any]:
     )
     top_orders_sorted = sorted(
         top_orders, key=lambda item: item["total_sum"], reverse=True
+    )[:10]
+    deliveries_sorted = sorted(
+        deliveries,
+        key=lambda item: (item["created_at"], str(item["order_number"] or "")),
+        reverse=True,
     )[:10]
 
     return {
@@ -127,4 +147,5 @@ async def _build_dashboard_payload(days: int) -> dict[str, Any]:
             "counts": [int(count) for _, count in sorted_statuses],
         },
         "top_orders": top_orders_sorted,
+        "deliveries": deliveries_sorted,
     }

@@ -37,7 +37,7 @@ class SupabaseClient:
     ) -> list[dict[str, Any]]:
         url = (
             f"{self.settings.url}/rest/v1/orders"
-            "?select=retailcrm_order_id,order_number,status,total_sum,created_at,city"
+            "?select=retailcrm_order_id,order_number,status,total_sum,created_at,city,address"
             "&order=created_at.asc"
         )
         async with httpx.AsyncClient(timeout=30.0) as client:

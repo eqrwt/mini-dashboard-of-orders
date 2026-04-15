@@ -10,6 +10,7 @@ from app.supabase_client import SupabaseClient
 
 def map_retail_order(order: dict[str, Any]) -> dict[str, Any]:
     customer = order.get("customer", {})
+    address = ((order.get("delivery") or {}).get("address") or {})
     return {
         "retailcrm_order_id": order.get("id"),
         "order_number": str(order.get("number") or ""),
@@ -22,7 +23,8 @@ def map_retail_order(order: dict[str, Any]) -> dict[str, Any]:
         if customer.get("phones")
         else order.get("phone"),
         "email": customer.get("email") or order.get("email"),
-        "city": ((order.get("delivery") or {}).get("address") or {}).get("city"),
+        "city": address.get("city"),
+        "address": address.get("text"),
         "raw_payload": order,
     }
 

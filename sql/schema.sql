@@ -10,9 +10,12 @@ create table if not exists public.orders (
   phone text,
   email text,
   city text,
+  address text,
   raw_payload jsonb not null default '{}'::jsonb,
   synced_at timestamptz not null default now()
 );
+
+alter table public.orders add column if not exists address text;
 
 create index if not exists idx_orders_created_at on public.orders (created_at);
 create index if not exists idx_orders_total_sum on public.orders (total_sum);

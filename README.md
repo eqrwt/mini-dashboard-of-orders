@@ -55,7 +55,16 @@ Fill `.env`:
 
 ## 3) Create Supabase schema
 
-Run SQL from `sql/schema.sql` in Supabase SQL editor. Then confirm `public.orders` exists (Table Editor) or run `python scripts/check_supabase_table.py`.
+Run SQL from `sql/schema.sql` in Supabase SQL editor. The schema includes an `address` column used by the dashboard delivery table.
+
+If `public.orders` already exists, run this migration before syncing again:
+
+```sql
+alter table public.orders add column if not exists address text;
+```
+
+Then confirm `public.orders` exists (Table Editor) or run `python scripts/check_supabase_table.py`.
+Note: `scripts/check_supabase_table.py` only verifies that `public.orders` is reachable through Supabase REST; it does not validate column completeness.
 
 ## 4) Import mock orders into RetailCRM
 
@@ -65,11 +74,15 @@ Run SQL from `sql/schema.sql` in Supabase SQL editor. Then confirm `public.order
 python scripts/upload_to_retailcrm.py
 ```
 
+This import preserves `delivery.address.city` and `delivery.address.text` from `mock_orders.json` so the dashboard can show city and address details after sync.
+
 ## 5) Sync RetailCRM -> Supabase
 
 ```bash
 python scripts/sync_retailcrm_to_supabase.py
 ```
+
+If you previously imported orders without delivery info, re-import the mock orders and run sync again so Supabase receives populated `city` and `address` fields.
 
 ## 6) Run dashboard locally
 
@@ -78,6 +91,8 @@ uvicorn app.main:app --reload
 ```
 
 Open: `http://127.0.0.1:8000`
+
+The dashboard reads city names exactly as stored in RetailCRM/Supabase and includes a separate delivery details table with full addresses.
 
 ## 7) Telegram notifications for high-value orders
 

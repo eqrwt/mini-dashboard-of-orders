@@ -90,6 +90,25 @@
           </div>
         </div>
       </div>
+
+      <div class="card">
+        <h2>Recent Delivery Details</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Order</th>
+                <th>City</th>
+                <th>Address</th>
+                <th>Status</th>
+                <th>Revenue</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody id="deliveriesBody"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
     <script>
@@ -118,9 +137,30 @@
           const tr = document.createElement("tr");
           tr.innerHTML = `
             <td>${row.order_number ?? "-"}</td>
-            <td>${row.city ?? "-"}</td>
+            <td>${row.city || "Unknown"}</td>
             <td><span class="status">${row.status ?? "-"}</span></td>
             <td>${formatNumber(row.total_sum)} KZT</td>
+          `;
+          body.appendChild(tr);
+        });
+      }
+
+      function renderDeliveries(rows) {
+        const body = document.getElementById("deliveriesBody");
+        body.innerHTML = "";
+        if (!rows || rows.length === 0) {
+          body.innerHTML = '<tr><td colspan="6">No delivery details available</td></tr>';
+          return;
+        }
+        rows.forEach((row) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${row.order_number ?? "-"}</td>
+            <td>${row.city || "Unknown"}</td>
+            <td>${row.address || "-"}</td>
+            <td><span class="status">${row.status ?? "-"}</span></td>
+            <td>${formatNumber(row.total_sum)} KZT</td>
+            <td>${row.created_at ?? "-"}</td>
           `;
           body.appendChild(tr);
         });
@@ -219,6 +259,7 @@
         });
 
         renderTopOrders(data.top_orders);
+        renderDeliveries(data.deliveries);
       }
 
       const select = document.getElementById("days");

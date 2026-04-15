@@ -21,7 +21,7 @@ def map_order(raw: dict[str, Any]) -> dict[str, Any]:
         )
 
     utm_source = (raw.get("customFields") or {}).get("utm_source")
-    return {
+    payload = {
         "firstName": raw.get("firstName"),
         "lastName": raw.get("lastName"),
         "phone": raw.get("phone"),
@@ -31,6 +31,9 @@ def map_order(raw: dict[str, Any]) -> dict[str, Any]:
         "items": items,
         "customerComment": f"Source: mock_orders.json, utm={utm_source}",
     }
+    if raw.get("delivery"):
+        payload["delivery"] = raw["delivery"]
+    return payload
 
 
 async def main() -> None:
