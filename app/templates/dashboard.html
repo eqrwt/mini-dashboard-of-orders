@@ -6,48 +6,167 @@
     <title>Orders Dashboard</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-      body { font-family: Arial, sans-serif; margin: 24px; background: #f6f8fb; }
-      .card { max-width: 1000px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 14px rgba(0,0,0,.08);}
-      h1 { margin-top: 0; }
-      .controls { margin-bottom: 16px; }
-      select { padding: 8px; border-radius: 8px; border: 1px solid #cfd8e3; }
-      canvas { max-height: 430px; }
+      body { font-family: Arial, sans-serif; margin: 24px; background: #f6f8fb; color: #1e293b; }
+      .container { max-width: 1200px; margin: 0 auto; display: grid; gap: 16px; }
+      .card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 14px rgba(0,0,0,.08); }
+      h1, h2 { margin: 0 0 12px 0; }
+      .header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+      .controls { display: flex; align-items: center; gap: 8px; }
+      select { padding: 8px; border-radius: 8px; border: 1px solid #cfd8e3; background: #fff; }
+      .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+      .kpi { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; }
+      .kpi-label { color: #64748b; font-size: 13px; margin-bottom: 6px; }
+      .kpi-value { font-size: 24px; font-weight: 700; }
+      .charts-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { padding: 10px 8px; border-bottom: 1px solid #eef2f7; font-size: 14px; text-align: left; }
+      th { color: #64748b; font-weight: 600; }
+      .status { padding: 3px 8px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; font-size: 12px; }
+      .message { padding: 10px 12px; border-radius: 8px; margin-top: 8px; display: none; }
+      .message.error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+      .message.info { background: #eff6ff; color: #1e3a8a; border: 1px solid #bfdbfe; }
+      @media (max-width: 900px) { .charts-grid { grid-template-columns: 1fr; } }
     </style>
   </head>
   <body>
-    <div class="card">
-      <h1>Orders Analytics</h1>
-      <div class="controls">
-        <label for="days">Range:</label>
-        <select id="days">
-          <option value="7">Last 7 days</option>
-          <option value="30" selected>Last 30 days</option>
-          <option value="90">Last 90 days</option>
-        </select>
+    <div class="container">
+      <div class="card">
+        <div class="header">
+          <h1>Orders Analytics Dashboard</h1>
+          <div class="controls">
+            <label for="days">Range:</label>
+            <select id="days">
+              <option value="7">Last 7 days</option>
+              <option value="30" selected>Last 30 days</option>
+              <option value="90">Last 90 days</option>
+            </select>
+          </div>
+        </div>
+        <div class="message error" id="errorBox"></div>
+        <div class="message info" id="infoBox"></div>
       </div>
-      <canvas id="ordersChart"></canvas>
+
+      <div class="card">
+        <h2>Key Metrics</h2>
+        <div class="kpi-grid">
+          <div class="kpi"><div class="kpi-label">Total Orders</div><div class="kpi-value" id="kpiOrders">-</div></div>
+          <div class="kpi"><div class="kpi-label">Total Revenue (KZT)</div><div class="kpi-value" id="kpiRevenue">-</div></div>
+          <div class="kpi"><div class="kpi-label">Average Order Value</div><div class="kpi-value" id="kpiAvg">-</div></div>
+          <div class="kpi"><div class="kpi-label">Active Days</div><div class="kpi-value" id="kpiDays">-</div></div>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="card">
+          <h2>Daily Orders and Revenue</h2>
+          <canvas id="dailyChart"></canvas>
+        </div>
+        <div class="card">
+          <h2>Status Breakdown</h2>
+          <canvas id="statusChart"></canvas>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="card">
+          <h2>Top Cities by Revenue</h2>
+          <canvas id="cityChart"></canvas>
+        </div>
+        <div class="card">
+          <h2>Top Orders</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>City</th>
+                  <th>Status</th>
+                  <th>Revenue</th>
+                </tr>
+              </thead>
+              <tbody id="topOrdersBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </div>
 
     <script>
-      let chart;
+      let dailyChart;
+      let cityChart;
+      let statusChart;
+
+      function showMessage(id, text) {
+        const el = document.getElementById(id);
+        el.textContent = text;
+        el.style.display = text ? "block" : "none";
+      }
+
+      function formatNumber(value) {
+        return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value || 0);
+      }
+
+      function renderTopOrders(rows) {
+        const body = document.getElementById("topOrdersBody");
+        body.innerHTML = "";
+        if (!rows || rows.length === 0) {
+          body.innerHTML = '<tr><td colspan="4">No orders in selected range</td></tr>';
+          return;
+        }
+        rows.forEach((row) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${row.order_number ?? "-"}</td>
+            <td>${row.city ?? "-"}</td>
+            <td><span class="status">${row.status ?? "-"}</span></td>
+            <td>${formatNumber(row.total_sum)} KZT</td>
+          `;
+          body.appendChild(tr);
+        });
+      }
+
       async function render(days) {
-        const response = await fetch(`/api/orders/daily?days=${days}`);
-        const data = await response.json();
-        if (chart) chart.destroy();
-        chart = new Chart(document.getElementById("ordersChart"), {
+        showMessage("errorBox", "");
+        showMessage("infoBox", "");
+
+        let data;
+        try {
+          const response = await fetch(`/api/dashboard?days=${days}`);
+          data = await response.json();
+        } catch (error) {
+          showMessage("errorBox", "Failed to connect to backend API.");
+          return;
+        }
+
+        if (data.error) {
+          showMessage("errorBox", data.error);
+          return;
+        }
+        if (!data.daily || data.daily.labels.length === 0) {
+          showMessage("infoBox", "No data in selected range. Try syncing orders or selecting a larger range.");
+        }
+
+        document.getElementById("kpiOrders").textContent = formatNumber(data.kpis.total_orders);
+        document.getElementById("kpiRevenue").textContent = `${formatNumber(data.kpis.total_revenue)} KZT`;
+        document.getElementById("kpiAvg").textContent = `${formatNumber(data.kpis.average_order_value)} KZT`;
+        document.getElementById("kpiDays").textContent = formatNumber(data.kpis.active_days);
+
+        if (dailyChart) dailyChart.destroy();
+        dailyChart = new Chart(document.getElementById("dailyChart"), {
           type: "bar",
           data: {
-            labels: data.labels,
+            labels: data.daily.labels,
             datasets: [
               {
                 label: "Orders count",
-                data: data.counts,
+                data: data.daily.counts,
                 borderWidth: 1
               },
               {
                 type: "line",
                 label: "Revenue (KZT)",
-                data: data.revenue,
+                data: data.daily.revenue,
                 yAxisID: "y1"
               }
             ]
@@ -66,6 +185,40 @@
             }
           }
         });
+
+        if (cityChart) cityChart.destroy();
+        cityChart = new Chart(document.getElementById("cityChart"), {
+          type: "bar",
+          data: {
+            labels: data.cities.labels,
+            datasets: [
+              {
+                label: "Revenue (KZT)",
+                data: data.cities.revenue,
+                borderWidth: 1
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { display: true } },
+            scales: {
+              y: { beginAtZero: true }
+            }
+          }
+        });
+
+        if (statusChart) statusChart.destroy();
+        statusChart = new Chart(document.getElementById("statusChart"), {
+          type: "doughnut",
+          data: {
+            labels: data.statuses.labels,
+            datasets: [{ data: data.statuses.counts }]
+          },
+          options: { responsive: true }
+        });
+
+        renderTopOrders(data.top_orders);
       }
 
       const select = document.getElementById("days");
