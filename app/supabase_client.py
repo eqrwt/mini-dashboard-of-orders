@@ -44,6 +44,21 @@ class SupabaseClient:
             response.raise_for_status()
             return response.json()
 
+    async def fetch_order_delivery_by_retailcrm_id(
+        self, retailcrm_order_id: int
+    ) -> dict[str, Any] | None:
+        url = (
+            f"{self.settings.url}/rest/v1/orders"
+            f"?select=retailcrm_order_id,city,address"
+            f"&retailcrm_order_id=eq.{retailcrm_order_id}"
+            "&limit=1"
+        )
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.get(url, headers=self.base_headers)
+            response.raise_for_status()
+            rows: list[dict[str, Any]] = response.json()
+        return rows[0] if rows else None
+
     async def fetch_orders_for_dashboard(
         self, days: int = 30
     ) -> list[dict[str, Any]]:

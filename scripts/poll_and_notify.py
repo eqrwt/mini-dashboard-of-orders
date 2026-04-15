@@ -6,8 +6,14 @@ from typing import Any
 
 import httpx
 
-from app.config import PROJECT_ROOT, RetailCRMSettings, TelegramSettings
+from app.config import (
+    PROJECT_ROOT,
+    RetailCRMSettings,
+    SupabaseSettings,
+    TelegramSettings,
+)
 from app.retailcrm import RetailCRMClient
+from app.supabase_client import SupabaseClient
 
 STATE_FILE = PROJECT_ROOT / "data/notified_orders.json"
 
@@ -26,19 +32,44 @@ def save_notified(ids: set[int]) -> None:
     )
 
 
-def build_message(order: dict[str, Any]) -> str:
+def build_message(order: dict[str, Any], city: str, address_text: str) -> str:
     amount = float(order.get("totalSumm") or 0.0)
     oid = order.get("id")
     number = order.get("number")
     first_name = order.get("firstName") or ""
     last_name = order.get("lastName") or ""
+    status = order.get("status") or "unknown"
     return (
-        f"High-value order detected!\n"
+        f"High-value order detected\n"
         f"Order ID: {oid}\n"
         f"Order Number: {number}\n"
         f"Customer: {first_name} {last_name}\n"
+        f"Status: {status}\n"
+        f"City: {city}\n"
+        f"Address: {address_text}\n"
         f"Amount: {amount:,.2f} KZT"
     )
+
+
+async def resolve_delivery_details(
+    order: dict[str, Any], supabase: SupabaseClient
+) -> tuple[str, str]:
+    address = ((order.get("delivery") or {}).get("address") or {})
+    city = (address.get("city") or "").strip()
+    address_text = (address.get("text") or "").strip()
+    if city and address_text:
+        return city, address_text
+
+    order_id = order.get("id")
+    if not order_id:
+        return city or "Unknown", address_text or "-"
+
+    fallback = await supabase.fetch_order_delivery_by_retailcrm_id(int(order_id))
+    if fallback:
+        city = city or (fallback.get("city") or "").strip()
+        address_text = address_text or (fallback.get("address") or "").strip()
+
+    return city or "Unknown", address_text or "-"
 
 
 async def send_telegram(message: str, settings: TelegramSettings) -> None:
@@ -54,28 +85,38 @@ async def send_telegram(message: str, settings: TelegramSettings) -> None:
 
 async def main() -> None:
     retail = RetailCRMClient(RetailCRMSettings.from_env())
+    supabase = SupabaseClient(SupabaseSettings.from_env())
     telegram = TelegramSettings.from_env()
     notified = load_notified()
-
-    data = await retail.list_orders(page=1, limit=100)
-    orders = data.get("orders", [])
     alerts_sent = 0
+    page = 1
 
-    for order in orders:
-        order_id = order.get("id")
-        if not order_id:
-            continue
-        total = float(order.get("totalSumm") or 0.0)
-        if total <= telegram.alert_threshold:
-            continue
-        if int(order_id) in notified:
-            continue
+    while True:
+        data = await retail.list_orders(page=page, limit=100)
+        orders = data.get("orders", [])
+        if not orders:
+            break
 
-        message = build_message(order)
-        await send_telegram(message, telegram)
-        notified.add(int(order_id))
-        alerts_sent += 1
-        print(f"Sent alert for order_id={order_id}")
+        for order in orders:
+            order_id = order.get("id")
+            if not order_id:
+                continue
+            total = float(order.get("totalSumm") or 0.0)
+            if total <= telegram.alert_threshold:
+                continue
+            if int(order_id) in notified:
+                continue
+
+            city, address_text = await resolve_delivery_details(order, supabase)
+            message = build_message(order, city, address_text)
+            await send_telegram(message, telegram)
+            notified.add(int(order_id))
+            alerts_sent += 1
+            print(f"Sent alert for order_id={order_id}")
+
+        page += 1
+        if page > (data.get("pagination", {}).get("totalPageCount", 1)):
+            break
 
     save_notified(notified)
     print(f"Polling complete. alerts_sent={alerts_sent}")

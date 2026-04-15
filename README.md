@@ -1,20 +1,12 @@
 # GBC Analytics Dashboard (Python)
 
 Implementation for the test assignment:
-- Import 50 test orders to RetailCRM
+- Import 100 test orders to RetailCRM
 - Sync RetailCRM orders to Supabase
 - Show dashboard chart from Supabase data
 - Send Telegram alerts for orders above 50,000 KZT
 
-## 1) Setup accounts
-
-Create free accounts/services:
-- RetailCRM demo account
-- Supabase project
-- Vercel account
-- Telegram bot via BotFather
-
-## 2) Project setup
+## 1) Project setup
 
 ```bash
 python3 -m venv .venv
